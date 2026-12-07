@@ -469,7 +469,9 @@ const LABELS: Record<string, string> = {
   issued_by_authority: "Issued by Authority",
   functional_certificate_lab: "Functional Certificate Lab",
   security_certificate_lab: "Security Certificate Lab",
-  certificate_holder: "Certificate Holder",
+  // v2.89: item 3 "Name of manufacturer" is the holder of the type approval,
+  // not of the security certificate (certificate_holder).
+  type_approval_holder: "Type Approval Holder",
   chip_platform_vendor: "Chip / Platform Vendor",
   certified_security_platform: "Certified Security Platform",
   verification_note: "Verification Note",
@@ -567,7 +569,7 @@ export function buildEnrichment(input: {
   }
   add("issued_by_authority", doc.authority);
   add("functional_certificate_lab", withLabs(doc.labs.functional, doc.certificates.functional));
-  add("certificate_holder", doc.manufacturer);
+  add("type_approval_holder", doc.manufacturer);
   const note = [
     doc.approvalDate &&
       `Approval ${doc.approvalNumber || input.typeApproval} of ${doc.approvalDate}`,

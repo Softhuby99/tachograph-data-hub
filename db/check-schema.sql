@@ -12,7 +12,8 @@ SELECT id, created_at, last_seen_at, repeat_count, level, category, code, status
 SELECT key, value, updated_at FROM public.app_settings LIMIT 0;
 SELECT name, holder, acquired_at, expires_at FROM public.run_locks LIMIT 0;
 SELECT id, name, vendor, families, patterns, note, sort, updated_at FROM public.platform_lines LIMIT 0;
-SELECT certificate_issued_date, certificate_expiry_date, device_type FROM public.tachograph_cards LIMIT 0;
+SELECT certificate_issued_date, certificate_expiry_date, device_type, type_approval_holder
+  FROM public.tachograph_cards LIMIT 0;
 SELECT reviewed_at, reviewed_by FROM public.jrc_update_proposals LIMIT 0;
 SELECT run_id, triggered_by, duration_ms FROM public.jrc_check_runs LIMIT 0;
 

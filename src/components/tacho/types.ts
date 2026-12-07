@@ -14,7 +14,10 @@ export type TachoCard = {
   certificate_expiry_date: string;
   type_approval_number: string;
   certified_security_platform: string;
+  /** Holder of the security (Common Criteria) certificate. */
   certificate_holder: string;
+  /** v2.89: holder of the type approval (manufacturer named in the approval). */
+  type_approval_holder?: string;
   date_status: string;
   issued_by_authority: string;
   jrc_interoperability_status: string;

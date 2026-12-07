@@ -31,6 +31,7 @@ export type MapCard = {
   date_status: string;
   issued_by_authority: string;
   certificate_holder: string;
+  type_approval_holder?: string;
   certified_security_platform?: string;
   chip_certificate?: string;
   chip_platform_vendor: string;
@@ -57,13 +58,14 @@ const CARD_FIELDS: Array<[keyof MapCard, string]> = [
   ["application", "Application"],
   ["tachograph_application_os", "Tachograph Application / OS"],
   ["type_approval_number", "Type Approval Number"],
+  ["type_approval_holder", "Type Approval Holder"],
   ["issued_by_authority", "Issued by Authority"],
   ["date_status", "Date / Status"],
-  ["certificate_holder", "Certificate Holder"],
   ["certified_security_platform", "Certified Security Platform"],
   ["chip_certificate", "Chip Certificate"],
   ["chip_platform_vendor", "Chip / Platform Vendor"],
   ["security_certificate", "Security Certificate"],
+  ["certificate_holder", "Security Certificate Holder"],
   ["certificate_issued_date", "Date Certificate Issued"],
   ["certificate_expiry_date", "Certificate Validity Expiration Date"],
   ["security_certificate_lab", "Security Certificate Lab"],

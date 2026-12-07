@@ -246,6 +246,7 @@ const DB_COLUMNS = [
   "type_approval_number",
   "certified_security_platform",
   "certificate_holder",
+  "type_approval_holder",
   "date_status",
   "issued_by_authority",
   "jrc_interoperability_status",

@@ -44,11 +44,12 @@ function parseApprovalDate(text: string): Date | null {
 const TIMELINE_FIELDS: Array<[keyof TachoCard, string]> = [
   ["application", "Application"],
   ["type_approval_number", "Type Approval Number"],
+  ["type_approval_holder", "Type Approval Holder"],
   ["issued_by_authority", "Issued by Authority"],
   ["date_status", "Date / Status"],
-  ["certificate_holder", "Certificate Holder"],
   ["chip_platform_vendor", "Chip / Platform Vendor"],
   ["security_certificate", "Security Certificate"],
+  ["certificate_holder", "Security Certificate Holder"],
   ["certificate_issued_date", "Date Certificate Issued"],
   ["certificate_expiry_date", "Certificate Validity Expiration Date"],
   ["jrc_interoperability_status", "JRC Interoperability Status"],

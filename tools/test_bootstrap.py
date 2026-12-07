@@ -56,7 +56,7 @@ class BootstrapTests(unittest.TestCase):
     def test_fresh_database(self):
         self.bootstrap()
         self.assertEqual(self.sql('SELECT origin FROM public.bootstrap_state'), 'snapshot')
-        self.assertEqual(self.sql('SELECT count(*) FROM public.schema_migrations'), '10')
+        self.assertEqual(self.sql('SELECT count(*) FROM public.schema_migrations'), '11')
         self.assertEqual(self.sql('SELECT length(token) FROM public.cron_config'), '64')
         self.assertGreater(int(self.sql('SELECT count(*) FROM public.tachograph_cards')), 0)
         self.assertGreater(int(self.sql('SELECT count(*) FROM public.jrc_source_snapshots')), 0)
@@ -113,7 +113,7 @@ class BootstrapTests(unittest.TestCase):
         cards = self.sql("SELECT md5(string_agg(row_to_json(t)::text, '' ORDER BY id)) "
                          "FROM public.tachograph_cards t")
         self.bootstrap()
-        self.assertEqual(self.sql('SELECT count(*) FROM public.schema_migrations'), '10')
+        self.assertEqual(self.sql('SELECT count(*) FROM public.schema_migrations'), '11')
         self.assertEqual(self.sql("SELECT md5(string_agg(row_to_json(t)::text, '' ORDER BY id)) "
                                   "FROM public.tachograph_cards t"), cards)
         self.assertEqual(self.sql('SELECT origin FROM public.bootstrap_state'), 'legacy_validated')

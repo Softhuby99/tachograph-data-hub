@@ -30,6 +30,9 @@ CREATE TABLE IF NOT EXISTS public.tachograph_cards (
   type_approval_number text NOT NULL DEFAULT '',
   certified_security_platform text NOT NULL DEFAULT '',
   certificate_holder text NOT NULL DEFAULT '',
+  -- v2.89: holder of the type approval; certificate_holder = holder of the
+  -- security certificate. See db/migrations/0011.
+  type_approval_holder text NOT NULL DEFAULT '',
   date_status text NOT NULL DEFAULT '',
   issued_by_authority text NOT NULL DEFAULT '',
   jrc_interoperability_status text NOT NULL DEFAULT '',

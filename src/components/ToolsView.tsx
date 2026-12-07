@@ -61,6 +61,7 @@ const SEED_COLUMNS = [
   "type_approval_number",
   "certified_security_platform",
   "certificate_holder",
+  "type_approval_holder",
   "date_status",
   "issued_by_authority",
   "jrc_interoperability_status",
@@ -147,8 +148,11 @@ const COLUMN_LABELS: Record<string, string> = {
   certificate_issued_date: "Date Certificate Issued",
   certificate_expiry_date: "Certificate Validity Expiration Date",
   type_approval_number: "Type Approval Number",
+  type_approval_holder: "Type Approval Holder",
   certified_security_platform: "Certified Security Platform",
-  certificate_holder: "Certificate Holder",
+  // v2.89: was "Certificate Holder"; a file with that header still imports
+  // (the header falls back to the column name certificate_holder).
+  certificate_holder: "Security Certificate Holder",
   date_status: "Date / Status",
   issued_by_authority: "Issued by Authority",
   jrc_interoperability_status: "JRC Interoperability Status",

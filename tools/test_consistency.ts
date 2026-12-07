@@ -125,12 +125,135 @@ assert.equal(missing[0]!.typeApproval, "e5-0002-11");
 // nothing to report for a clean, matching record
 assert.equal(
   checkConsistency({
-    base: [card("z", { type_approval_number: "e1-100-00" })],
+    base: [card("z", { type_approval_number: "e1-100-00", type_approval_holder: "X" })],
     overrides: [],
     listing: [listed({ raw_type_approval: "e1-100-00", jrc_date: "01/01/2020" })],
   }).length,
   0,
 );
+
+// ---------------------------------------------------------------- v2.89: holders
+{
+  const cetis = { manufacturer: "CETIS d.d.", generation: "G2.2" };
+  const holders = checkConsistency({
+    base: [
+      // Albania: approval holder empty, security certificate holder right (Thales platform)
+      card("al", {
+        country: "Albania",
+        generation: "G2.2",
+        type_approval_number: "e26-20-1",
+        certificate_holder: "THALES DIS",
+        security_certificate: "ANSSI-CC-2022/38",
+      }),
+      // Georgia: the approval holder was typed into the security certificate holder
+      card("ge", {
+        country: "Georgia",
+        generation: "G2.2",
+        type_approval_number: "e26-22-1",
+        type_approval_holder: "CETIS",
+        certificate_holder: "CETIS d.d.",
+        security_certificate: "ANSSI-CC-2022/38",
+      }),
+      // both holders in one text, no JRC entry
+      card("kz", {
+        country: "Kazakhstan",
+        type_approval_number: "e99-1",
+        certificate_holder: "CETIS d.d. (type approval); THALES DIS (security certificate)",
+      }),
+      // stored approval holder contradicts JRC
+      card("xx", {
+        country: "Slovenia",
+        generation: "G2.2",
+        type_approval_number: "e26-10-1",
+        type_approval_holder: "Imprimerie Nationale",
+      }),
+      // vertically integrated: IDEMIA holds approval and certificate — nothing to say
+      card("nl", {
+        country: "Netherlands",
+        type_approval_number: "e4-0001",
+        type_approval_holder: "IDEMIA The Netherlands BV",
+        certificate_holder: "IDEMIA",
+        security_certificate: "ANSSI-CC-2022/36v2",
+      }),
+      // holder named, certificate unknown: no basis for a judgement
+      card("by", {
+        country: "Belarus",
+        type_approval_number: "e98-1",
+        certificate_holder: "RUE Cryptotech",
+        security_certificate: "to verify",
+      }),
+    ],
+    overrides: [],
+    listing: [
+      listed({ raw_type_approval: "e26-20-1", ...cetis }),
+      listed({ raw_type_approval: "e26-22-1", ...cetis }),
+      listed({ raw_type_approval: "e26-10-1", ...cetis }),
+      // the same approval holder in another spelling on the other JRC page
+      listed({ raw_type_approval: "e4-0001", manufacturer: "IDEMIA The Netherlands B.V." }),
+      listed({ raw_type_approval: "e4-0001", manufacturer: "IDEMIA The Netherlands BV" }),
+    ],
+  });
+  const h = (rule: string, cardId: string) =>
+    holders.filter((i) => i.rule === rule && i.cardId === cardId);
+
+  const al = h("approval_holder_missing", "al");
+  assert.equal(al.length, 1);
+  assert.deepEqual(
+    [al[0]!.fix!.field, al[0]!.fix!.new, al[0]!.safe],
+    ["type_approval_holder", "CETIS d.d.", true],
+  );
+  assert.equal(h("security_holder_mismatch", "al").length, 0, "THALES DIS holds ANSSI-CC-2022/38");
+
+  assert.equal(
+    h("approval_holder_vs_jrc", "ge").length,
+    0,
+    '"CETIS" and "CETIS d.d." are one company',
+  );
+  const ge = h("security_holder_mismatch", "ge");
+  assert.equal(ge.length, 1);
+  assert.equal(ge[0]!.fix!.new, "THALES DIS");
+  assert.equal(ge[0]!.safe, false, "overwriting a stored holder is decided one by one");
+  assert.match(ge[0]!.message, /is the type approval holder/);
+
+  const kz = h("holder_mixed", "kz");
+  assert.equal(kz.length, 2);
+  const kzBy = Object.fromEntries(kz.map((i) => [i.fix!.field, i.fix!.new]));
+  assert.equal(kzBy["certificate_holder"], "THALES DIS");
+  assert.equal(kzBy["type_approval_holder"], "CETIS d.d.");
+  assert.ok(kz.every((i) => i.safe));
+  assert.equal(new Set(kz.map((i) => i.id)).size, 2, "one id per field");
+
+  const xx = h("approval_holder_vs_jrc", "xx");
+  assert.equal(xx.length, 1);
+  assert.equal(xx[0]!.fix!.new, "CETIS d.d.");
+  assert.equal(xx[0]!.safe, false);
+
+  assert.equal(
+    holders.filter((i) => i.cardId === "nl" && i.rule.includes("holder")).length,
+    0,
+    "integrated vendor, two spellings",
+  );
+  assert.equal(holders.filter((i) => i.cardId === "by" && i.rule.includes("holder")).length, 0);
+
+  // mixed text while JRC names the approval holder: JRC fills that field, the split only the other
+  const kzJrc = checkConsistency({
+    base: [
+      card("kz", {
+        type_approval_number: "e26-23-1",
+        certificate_holder: "CETIS d.d. (type approval); THALES DIS (security certificate)",
+      }),
+    ],
+    overrides: [],
+    listing: [listed({ raw_type_approval: "e26-23-1", manufacturer: "CETIS d.d." })],
+  });
+  assert.deepEqual(
+    kzJrc
+      .filter((i) => i.fix)
+      .map((i) => `${i.rule}:${i.fix!.field}`)
+      .sort(),
+    ["approval_holder_missing:type_approval_holder", "holder_mixed:certificate_holder"],
+  );
+}
 
 // ---------------------------------------------------------------- repairs
 type Call = { sql: string; params: unknown[] };

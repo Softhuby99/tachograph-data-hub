@@ -142,6 +142,9 @@ const e = buildEnrichment({
 assert.equal(e.country, "Kazakhstan");
 const byField = Object.fromEntries(e.fields.map((f) => [f.field, f.new]));
 assert.equal(byField["security_certificate"], "ANSSI-CC-2022/38");
+// v2.89: item 3 "Name of manufacturer" holds the type approval, not the security certificate
+assert.equal(byField["type_approval_holder"], "CETIS d.d.");
+assert.equal(byField["certificate_holder"], undefined);
 assert.equal(byField["certificate_issued_date"], "16.08.2022");
 assert.equal(byField["chip_platform_vendor"], "Thales G1 v1.6 on Infineon IFX_CCI_000039H");
 assert.match(byField["security_certificate_lab"], /ANSSI.*ANSSI-CC-2022\/38 \(16\.08\.2022\)/);

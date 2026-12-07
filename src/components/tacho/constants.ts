@@ -36,13 +36,17 @@ export const GROUP1_FIELDS: Array<[keyof TachoCard, string]> = [
   ["application", "Application"],
   ["tachograph_application_os", "Tachograph Application / OS"],
   ["type_approval_number", "Type Approval Number"],
+  // v2.89: two holders, named explicitly — the type approval and the security
+  // certificate usually belong to different companies (CETIS holds e26-20-1,
+  // Thales the certificate ANSSI-CC-2022/38 of the platform inside).
+  ["type_approval_holder", "Type Approval Holder"],
   ["issued_by_authority", "Issued by Authority"],
   ["date_status", "Date / Status"],
-  ["certificate_holder", "Certificate Holder"],
   ["certified_security_platform", "Certified Security Platform"],
   ["chip_certificate", "Chip Certificate"],
   ["chip_platform_vendor", "Chip / Platform Vendor"],
   ["security_certificate", "Security Certificate"],
+  ["certificate_holder", "Security Certificate Holder"],
   ["certificate_issued_date", "Date Certificate Issued"],
   ["certificate_expiry_date", "Certificate Validity Expiration Date"],
   ["security_certificate_lab", "Security Certificate Lab"],

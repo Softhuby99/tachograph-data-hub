@@ -39,14 +39,34 @@ const CERTIFICATE_RULES: Array<{ re: RegExp; vendor: PlatformVendor; label: stri
   // THALES DIS FRANCE SA (formerly Gemalto)
   { re: /ANSSI[\s\-_]*CC[\s\-_]*2018\s*[/_\-]\s*11/i, vendor: "Thales", label: "ANSSI-CC-2018/11" },
   { re: /ANSSI[\s\-_]*CC[\s\-_]*2022\s*[/_\-]\s*38/i, vendor: "Thales", label: "ANSSI-CC-2022/38" },
-  { re: /EUCC[\s\-_]*ANSSI[\s\-_]*2025[\s\-_]*03[\s\-_]*02/i, vendor: "Thales", label: "EUCC-ANSSI-2025-03-02" },
-  { re: /ANSSI[\s\-_]*CC[\s\-_]*2013\s*[/_\-]\s*08/i, vendor: "Thales", label: "ANSSI-CC-2013/08 (Gemalto)" },
-  { re: /ANSSI[\s\-_]*CC[\s\-_]*2012\s*[/_\-]\s*28/i, vendor: "Thales", label: "ANSSI-CC-2012/28 (Gemalto)" },
-  { re: /ANSSI[\s\-_]*CC[\s\-_]*2007\s*[/_\-]\s*20/i, vendor: "Thales", label: "ANSSI-CC-2007/20 (Gemalto)" },
+  {
+    re: /EUCC[\s\-_]*ANSSI[\s\-_]*2025[\s\-_]*03[\s\-_]*02/i,
+    vendor: "Thales",
+    label: "EUCC-ANSSI-2025-03-02",
+  },
+  {
+    re: /ANSSI[\s\-_]*CC[\s\-_]*2013\s*[/_\-]\s*08/i,
+    vendor: "Thales",
+    label: "ANSSI-CC-2013/08 (Gemalto)",
+  },
+  {
+    re: /ANSSI[\s\-_]*CC[\s\-_]*2012\s*[/_\-]\s*28/i,
+    vendor: "Thales",
+    label: "ANSSI-CC-2012/28 (Gemalto)",
+  },
+  {
+    re: /ANSSI[\s\-_]*CC[\s\-_]*2007\s*[/_\-]\s*20/i,
+    vendor: "Thales",
+    label: "ANSSI-CC-2007/20 (Gemalto)",
+  },
   // IDEMIA (TachoDrive v4 now IN SMART IDENTITY FRANCE)
   { re: /ANSSI[\s\-_]*CC[\s\-_]*2022\s*[/_\-]\s*36/i, vendor: "IDEMIA", label: "ANSSI-CC-2022/36" },
   { re: /ANSSI[\s\-_]*CC[\s\-_]*2023\s*[/_\-]\s*21/i, vendor: "IDEMIA", label: "ANSSI-CC-2023/21" },
-  { re: /(?:NSCIB[\s\-_]*)?CC[\s\-_]*(?:19|20)[\s\-_]*200716|NSCIB[\s\-_]*CC[\s\-_]*200716/i, vendor: "IDEMIA", label: "NSCIB-CC-20-200716" },
+  {
+    re: /(?:NSCIB[\s\-_]*)?CC[\s\-_]*(?:19|20)[\s\-_]*200716|NSCIB[\s\-_]*CC[\s\-_]*200716/i,
+    vendor: "IDEMIA",
+    label: "NSCIB-CC-20-200716",
+  },
   { re: /0286910/, vendor: "IDEMIA", label: "NSCIB-CC-22-0286910" },
   // STMicroelectronics
   { re: /0635023|0635025/, vendor: "STMicroelectronics", label: "NSCIB-CC-22-0635023" },
@@ -84,17 +104,31 @@ export function chipPlatformOf(card: PlatformCard): ChipPlatform {
   if (certVendors.size === 1) {
     return { vendor: [...certVendors][0], source: "certificate", evidence };
   }
-  if (certVendors.size > 1) return { vendor: null, source: "unknown", evidence: "conflicting certificates" };
+  if (certVendors.size > 1)
+    return { vendor: null, source: "unknown", evidence: "conflicting certificates" };
 
-  const platformText = [card.certified_security_platform, card.chip_platform_vendor, card.chip_certificate]
+  const platformText = [
+    card.certified_security_platform,
+    card.chip_platform_vendor,
+    card.chip_certificate,
+  ]
     .map((v) => String(v ?? ""))
     .join(" | ");
   const textVendors = TEXT_RULES.filter((r) => r.re.test(platformText)).map((r) => r.vendor);
   const uniqueText = [...new Set(textVendors)];
   if (uniqueText.length === 1) {
-    return { vendor: uniqueText[0], source: "text", evidence: platformText.replace(/\s*\|\s*/g, " · ").trim() };
+    return {
+      vendor: uniqueText[0],
+      source: "text",
+      evidence: platformText.replace(/\s*\|\s*/g, " · ").trim(),
+    };
   }
   return { vendor: null, source: "unknown", evidence: "" };
+}
+
+/** Is this name the platform vendor (any of its company names)? */
+export function isPlatformVendorName(vendor: PlatformVendor, name: string): boolean {
+  return OWN_HOLDER[vendor].test(name);
 }
 
 export function approvalHolderOf(card: PlatformCard): string {

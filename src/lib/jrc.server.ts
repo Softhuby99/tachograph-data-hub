@@ -1802,6 +1802,13 @@ async function approveInTx(
     generation: proposal.generation,
     current_manufacturer: proposal.jrc_manufacturer,
     current_manufacturer_normalized: proposal.jrc_manufacturer,
+    // v2.89: on the JRC pages the manufacturer is the holder of the type
+    // approval (an approval document, when read, names it under item 3 and
+    // overrides this below). An entry from the Common Criteria portal names the
+    // developer of the security certificate instead.
+    ...(proposal.source_type === "cc_certificates"
+      ? { certificate_holder: proposal.jrc_manufacturer }
+      : { type_approval_holder: proposal.jrc_manufacturer }),
     tachograph_application_os: proposal.jrc_card_name,
     type_approval_number: proposal.jrc_type_approval,
     jrc_interoperability_status: [

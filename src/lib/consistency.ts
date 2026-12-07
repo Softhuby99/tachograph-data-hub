@@ -16,6 +16,13 @@
 //   placeholder_approval a card whose approval number is not an approval number
 //   jrc_without_record   an approval listed on JRC that has no record
 //
+// v2.89, the two holders (certificate_holder used to carry either):
+//   approval_holder_missing   Type Approval Holder empty, JRC names the manufacturer
+//   approval_holder_vs_jrc    Type Approval Holder is another company than JRC lists
+//   holder_mixed              "X (type approval); Y (security certificate)" in one field
+//   security_holder_mismatch  Security Certificate Holder is not the developer of the
+//                             security certificate the record names
+//
 // "safe" repairs cannot be wrong by construction (a flag follows from the
 // country, an empty field gets the listed value); they can be applied in one
 // go. The others change a stored value and are applied one by one.
@@ -25,6 +32,13 @@
 import { COUNTRY_ISO, flagEmoji, normalizeCountry } from "@/lib/country-flag";
 import { parseLooseDate } from "@/lib/expiry";
 import { approvalKeys, keysMatch, keysMatchStrict, type ApprovalKey } from "@/lib/market-status";
+import {
+  chipPlatformOf,
+  isPlatformVendorName,
+  type PlatformCard,
+  type PlatformVendor,
+} from "@/lib/chip-platform";
+import { supplierName, UNKNOWN } from "@/lib/supplier";
 
 export type ConsistencyRule =
   | "flag_mismatch"
@@ -36,7 +50,11 @@ export type ConsistencyRule =
   | "override_noop"
   | "duplicate"
   | "placeholder_approval"
-  | "jrc_without_record";
+  | "jrc_without_record"
+  | "approval_holder_missing"
+  | "approval_holder_vs_jrc"
+  | "holder_mixed"
+  | "security_holder_mismatch";
 
 export type ConsistencyLevel = "error" | "warning" | "info";
 
@@ -99,6 +117,10 @@ export const CONSISTENCY_RULE_LABELS: Record<ConsistencyRule, string> = {
   duplicate: "Duplicate record",
   placeholder_approval: "Approval number is a placeholder",
   jrc_without_record: "Listed on JRC, no record",
+  approval_holder_missing: "Type Approval Holder empty, JRC names it",
+  approval_holder_vs_jrc: "Type Approval Holder differs from JRC",
+  holder_mixed: "Both holders in one field",
+  security_holder_mismatch: "Security Certificate Holder does not match the certificate",
 };
 
 const FIELD_LABELS: Record<string, string> = {
@@ -107,6 +129,8 @@ const FIELD_LABELS: Record<string, string> = {
   generation: "Generation",
   date_status: "Date / Status",
   jrc_interoperability_status: "JRC interoperability status",
+  type_approval_holder: "Type Approval Holder",
+  certificate_holder: "Security Certificate Holder",
 };
 
 /** Columns a "set" repair may write. */
@@ -127,6 +151,79 @@ function sameDay(a: string, b: string): boolean {
   const x = parseLooseDate(a);
   const y = parseLooseDate(b);
   return !!x && !!y && x.getTime() === y.getTime();
+}
+
+// ---- v2.89: holders
+
+/** "Austria Card (type approval); THALES DIS (security certificate)" */
+const MIXED_HOLDER = /^(.+?)\s*\(type approval\)\s*[;,]\s*(.+?)\s*\(security certificate\)\s*$/i;
+
+/**
+ * Name the security certificate holder gets when the certificate settles it:
+ * the developer as the Common Criteria portal lists it, in the spelling the
+ * records already use.
+ */
+const SECURITY_HOLDER_NAME: Record<PlatformVendor, string> = {
+  Thales: "THALES DIS",
+  IDEMIA: "IDEMIA",
+  STMicroelectronics: "STMicroelectronics",
+};
+
+const LEGAL_FORMS = new Set([
+  "dd",
+  "doo",
+  "sa",
+  "sas",
+  "gmbh",
+  "ag",
+  "ltd",
+  "llc",
+  "bv",
+  "oy",
+  "as",
+  "inc",
+  "plc",
+  "spa",
+  "srl",
+  "nv",
+  "se",
+  "co",
+  "jsc",
+  "ooo",
+  "sro",
+]);
+
+/** Company name without legal form, accents and punctuation; "" for placeholders. */
+export function companyKey(name: string): string {
+  const s = supplierName(name);
+  if (s === UNKNOWN) return "";
+  return s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\./g, "")
+    .split(/[^a-z0-9]+/)
+    .filter((t) => t && !LEGAL_FORMS.has(t))
+    .join(" ");
+}
+
+/** Same company in two spellings ("CETIS" / "CETIS d.d.", "Gemalto" / "THALES DIS"). */
+export function sameCompany(a: string, b: string): boolean {
+  const x = companyKey(a);
+  const y = companyKey(b);
+  if (!x || !y) return false;
+  return x === y || (Math.min(x.length, y.length) >= 4 && (x.includes(y) || y.includes(x)));
+}
+
+/** The one manufacturer JRC lists for the approval, "" when none or several. */
+function listingHolder(rows: ListingRow[]): string {
+  const byKey = new Map<string, string>();
+  for (const r of rows) {
+    const name = str(r.manufacturer);
+    const key = companyKey(name);
+    if (key && !byKey.has(key)) byKey.set(key, name);
+  }
+  return byKey.size === 1 ? [...byKey.values()][0]! : "";
 }
 
 const keyText = (k: ApprovalKey) => `${k.mark}|${k.series}|${k.number}|${k.ext ?? ""}`;
@@ -233,14 +330,79 @@ export function checkConsistency(input: {
         `"${ref.typeApproval.slice(0, 60)}" is not an approval number — the record cannot be compared with JRC`,
       );
     }
-    if (keys.length === 0) continue;
 
     // ---- against the JRC listing
-    const hits = listing.filter(
-      (x) =>
-        x.l.device_type === deviceType &&
-        x.keys.some((lk) => keys.some((k) => keysMatchStrict(k, lk))),
-    );
+    const hits =
+      keys.length === 0
+        ? []
+        : listing.filter(
+            (x) =>
+              x.l.device_type === deviceType &&
+              x.keys.some((lk) => keys.some((k) => keysMatchStrict(k, lk))),
+          );
+
+    // ---- v2.89: type approval holder and security certificate holder
+    const approvalHolder = str(c["type_approval_holder"]);
+    const securityHolder = str(c["certificate_holder"]);
+    const sameGenHits = hits.filter((h) => h.l.generation === ref.generation);
+    const jrcHolder = listingHolder((sameGenHits.length > 0 ? sameGenHits : hits).map((h) => h.l));
+    if (!approvalHolder && jrcHolder) {
+      add(
+        "approval_holder_missing",
+        "info",
+        `Type Approval Holder is empty; JRC lists ${jrcHolder} for ${ref.typeApproval}`,
+        { kind: "set", field: "type_approval_holder", old: "", new: jrcHolder },
+        true,
+      );
+    } else if (approvalHolder && jrcHolder && !sameCompany(approvalHolder, jrcHolder)) {
+      add(
+        "approval_holder_vs_jrc",
+        "warning",
+        `Type Approval Holder "${approvalHolder}"; JRC lists ${jrcHolder} for ${ref.typeApproval}`,
+        { kind: "set", field: "type_approval_holder", old: approvalHolder, new: jrcHolder },
+      );
+    }
+    const mixed = MIXED_HOLDER.exec(securityHolder);
+    if (mixed) {
+      add(
+        "holder_mixed",
+        "warning",
+        `Security Certificate Holder carries both holders — the security certificate part is "${mixed[2]!.trim()}"`,
+        { kind: "set", field: "certificate_holder", old: securityHolder, new: mixed[2]!.trim() },
+        true,
+      );
+      if (!approvalHolder && !jrcHolder) {
+        add(
+          "holder_mixed",
+          "warning",
+          `The type approval part "${mixed[1]!.trim()}" belongs in Type Approval Holder`,
+          { kind: "set", field: "type_approval_holder", old: "", new: mixed[1]!.trim() },
+          true,
+        );
+      }
+    } else if (securityHolder) {
+      const platform = chipPlatformOf(c as unknown as PlatformCard);
+      if (
+        platform.source === "certificate" &&
+        platform.vendor &&
+        !isPlatformVendorName(platform.vendor, securityHolder)
+      ) {
+        const holderOfApproval = approvalHolder || jrcHolder || str(c["current_manufacturer"]);
+        const isApproval = !!holderOfApproval && sameCompany(securityHolder, holderOfApproval);
+        add(
+          "security_holder_mismatch",
+          "warning",
+          `"${securityHolder}"${isApproval ? " is the type approval holder;" : ""} the security certificate ${platform.evidence} belongs to ${platform.vendor}`,
+          {
+            kind: "set",
+            field: "certificate_holder",
+            old: securityHolder,
+            new: SECURITY_HOLDER_NAME[platform.vendor],
+          },
+        );
+      }
+    }
+
     if (hits.length === 0) continue;
 
     if (deviceType === "Card") {
